@@ -544,9 +544,16 @@ public class FloatingModMenuService extends Service {
         button.setOnClickListener(new View.OnClickListener() {
 				@Override
 				public void onClick(View view) {
-					Changes(featureNum, Integer.parseInt(edittextvalue.getText().toString()));
-					txtValue.setValue(Integer.parseInt(edittextvalue.getText().toString()));
-					textView2.setText(Html.fromHtml("<font face='roboto'>" + featureNameExt + ": <font color='#41c300'>" + edittextvalue.getText().toString() + "</font></font>"));
+					int parsedValue;
+					try {
+						parsedValue = Integer.parseInt(edittextvalue.getText().toString());
+					} catch (NumberFormatException e) {
+						Toast.makeText(FloatingModMenuService.this, "Please enter a valid number", Toast.LENGTH_SHORT).show();
+						return;
+					}
+					Changes(featureNum, parsedValue);
+					txtValue.setValue(parsedValue);
+					textView2.setText(Html.fromHtml("<font face='roboto'>" + featureNameExt + ": <font color='#41c300'>" + parsedValue + "</font></font>"));
 					alert.dismiss();
 					playSound(Uri.fromFile(new File(cacheDir + "Select.ogg")));
 					//interStr.OnWrite(editText.getText().toString());

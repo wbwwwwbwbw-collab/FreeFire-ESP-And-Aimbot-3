@@ -10,7 +10,6 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.Process;
 import android.provider.Settings;
-import android.telephony.TelephonyManager;
 import android.text.Html;
 import android.util.Base64;
 import android.util.Log;
