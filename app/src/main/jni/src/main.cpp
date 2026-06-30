@@ -984,10 +984,18 @@ hexlibPatches.WallPedra = MemoryPatch("libunity.so", 0xEF2B60, "\xC9\x3C\x8E\xBF
 JNIEXPORT jint JNICALL
 JNI_OnLoad(JavaVM *vm, void *reserved) {
     JNIEnv *globalEnv;
-    vm->GetEnv((void **) &globalEnv, JNI_VERSION_1_6);
+    jint envStatus = vm->GetEnv((void **) &globalEnv, JNI_VERSION_1_6);
+    if (envStatus != JNI_OK) {
+        LOGE("JNI_OnLoad: GetEnv failed (status %d)", envStatus);
+        return JNI_ERR;
+    }
 
     pthread_t ptid;
-    pthread_create(&ptid, NULL, hack_thread, NULL);
+    int rc = pthread_create(&ptid, NULL, hack_thread, NULL);
+    if (rc != 0) {
+        LOGE("JNI_OnLoad: failed to create hack_thread (error %d)", rc);
+        return JNI_ERR;
+    }
 
     return JNI_VERSION_1_6;
 }
@@ -999,7 +1007,10 @@ JNI_OnUnload(JavaVM *vm, void *reserved) {}
 __attribute__((constructor))
 void initializer() {
     pthread_t ptid;
-    pthread_create(&ptid, NULL, Super_thread, NULL);
+    int rc = pthread_create(&ptid, NULL, Super_thread, NULL);
+    if (rc != 0) {
+        LOGE("initializer: failed to create Super_thread (error %d)", rc);
+    }
 }
 
 

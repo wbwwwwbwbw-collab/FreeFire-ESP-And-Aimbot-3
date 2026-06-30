@@ -390,49 +390,56 @@ public class FloatingModMenuService extends Service {
         for (int i = 0; i < listFT.length; i++) {
             final int feature = i;
             String str = listFT[i];
-            if (str.contains("Toggle_")) {
+            // Isolate each item: a single malformed feature string (e.g. a SeekBar
+            // entry missing its min/max) used to throw and abort building the whole
+            // menu. Log and skip the bad entry instead so the rest still renders.
+            try {
+                if (str.contains("Toggle_")) {
 
-                addSwitch(str.replace("Toggle_", ""), new InterfaceBool() {
+                    addSwitch(str.replace("Toggle_", ""), new InterfaceBool() {
 						public void OnWrite(boolean z) {
 							Changes(feature, 0);
 						}
 					});
-            } else if (str.contains("SeekBar_")) {
-                String[] split = str.split("_");
-                addSeekBar(split[1], Integer.parseInt(split[2]), Integer.parseInt(split[3]), new InterfaceInt() {
+                } else if (str.contains("SeekBar_")) {
+                    String[] split = str.split("_");
+                    addSeekBar(split[1], Integer.parseInt(split[2]), Integer.parseInt(split[3]), new InterfaceInt() {
 						public void OnWrite(int i) {
 							Changes(feature, i);
 						}
 					});
-            } else if (str.contains("SeekBarSpot_")) {
-                String[] split = str.split("_");
-                addSeekBarSpot(split[1], Integer.parseInt(split[2]), Integer.parseInt(split[3]), new InterfaceInt() {
+                } else if (str.contains("SeekBarSpot_")) {
+                    String[] split = str.split("_");
+                    addSeekBarSpot(split[1], Integer.parseInt(split[2]), Integer.parseInt(split[3]), new InterfaceInt() {
 						public void OnWrite(int i) {
 							Changes(feature, i);
 						}
 					});
-            } else if (str.contains("Category_")) {
-                addCategory(str.replace("Category_", ""));
-            } else if (str.contains("Button_")) {
-                addButton(str.replace("Button_", ""), new InterfaceBtn() {
+                } else if (str.contains("Category_")) {
+                    addCategory(str.replace("Category_", ""));
+                } else if (str.contains("Button_")) {
+                    addButton(str.replace("Button_", ""), new InterfaceBtn() {
 						public void OnWrite() {
 							Changes(feature, 0);
 						}
 					});
-            } else if (str.contains("Spinner_")) {
-                addSpinner(str.replace("Spinner_", ""), new InterfaceInt() {
+                } else if (str.contains("Spinner_")) {
+                    addSpinner(str.replace("Spinner_", ""), new InterfaceInt() {
 						@Override
 						public void OnWrite(int i) {
 							Changes(feature, i);
 						}
 					});
-            } else if (str.contains("InputValue_")) {
-                addTextField(str.replace("InputValue_", ""), feature, new InterfaceInt() {
+                } else if (str.contains("InputValue_")) {
+                    addTextField(str.replace("InputValue_", ""), feature, new InterfaceInt() {
 						@Override
 						public void OnWrite(int i) {
 							Changes(feature, 0);
 						}
 					});
+                }
+            } catch (NumberFormatException | ArrayIndexOutOfBoundsException e) {
+                Log.e(TAG, "Skipping malformed menu feature \"" + str + "\"", e);
             }
         }
     }
@@ -544,9 +551,19 @@ public class FloatingModMenuService extends Service {
         button.setOnClickListener(new View.OnClickListener() {
 				@Override
 				public void onClick(View view) {
-					Changes(featureNum, Integer.parseInt(edittextvalue.getText().toString()));
-					txtValue.setValue(Integer.parseInt(edittextvalue.getText().toString()));
-					textView2.setText(Html.fromHtml("<font face='roboto'>" + featureNameExt + ": <font color='#41c300'>" + edittextvalue.getText().toString() + "</font></font>"));
+					String input = edittextvalue.getText().toString();
+					int value;
+					try {
+						value = Integer.parseInt(input);
+					} catch (NumberFormatException e) {
+						// Empty or out-of-range input previously crashed the menu here.
+						Log.e(TAG, "Invalid numeric input: \"" + input + "\"", e);
+						Toast.makeText(FloatingModMenuService.this, "Please enter a valid number", Toast.LENGTH_SHORT).show();
+						return;
+					}
+					Changes(featureNum, value);
+					txtValue.setValue(value);
+					textView2.setText(Html.fromHtml("<font face='roboto'>" + featureNameExt + ": <font color='#41c300'>" + value + "</font></font>"));
 					alert.dismiss();
 					playSound(Uri.fromFile(new File(cacheDir + "Select.ogg")));
 					//interStr.OnWrite(editText.getText().toString());
@@ -862,10 +879,15 @@ public class FloatingModMenuService extends Service {
                     FXPlayer.release();
                 }
                 FXPlayer = MediaPlayer.create(this, uri);
-                if (FXPlayer != null)
-				//Volume reduced so sounds are not too loud
+                if (FXPlayer != null) {
+                    //Volume reduced so sounds are not too loud
                     FXPlayer.setVolume(0.5f, 0.5f);
-                FXPlayer.start();
+                    FXPlayer.start();
+                } else {
+                    // create() returns null when the file is missing/unreadable;
+                    // calling start() on it previously threw an NPE.
+                    Log.e(TAG, "Failed to create MediaPlayer for sound: " + uri);
+                }
 
                 Handler handler = new Handler();
                 handler.postDelayed(new Runnable() {

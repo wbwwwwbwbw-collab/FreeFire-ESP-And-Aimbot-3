@@ -31,8 +31,15 @@ public class StaticActivity {
 
     public static void Start(final Context context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(context)) {
-            context.startActivity(new Intent("android.settings.action.MANAGE_OVERLAY_PERMISSION",
-                    Uri.parse("package:" + context.getPackageName())));
+            try {
+                context.startActivity(new Intent("android.settings.action.MANAGE_OVERLAY_PERMISSION",
+                        Uri.parse("package:" + context.getPackageName())));
+            } catch (ActivityNotFoundException e) {
+                Log.e(TAG, "Unable to open overlay permission settings", e);
+                Toast.makeText(context,
+                        "Please grant the 'Display over other apps' permission manually",
+                        Toast.LENGTH_LONG).show();
+            }
             Process.killProcess(Process.myPid());
         } else {
 
@@ -53,13 +60,18 @@ public class StaticActivity {
 
         cacheDir = context.getCacheDir().getPath() + "/";
 
-        writeToFile("OpenMenu.ogg", Sounds.OpenMenu());
-        writeToFile("Back.ogg", Sounds.Back());
-        writeToFile("Select.ogg", Sounds.Select());
-        writeToFile("SliderIncrease.ogg", Sounds.SliderIncrease());
-        writeToFile("SliderDecrease.ogg", Sounds.SliderDecrease());
-        writeToFile("On.ogg", Sounds.On());
-        writeToFile("Off.ogg", Sounds.Off());
+        // Use non-short-circuit & so every file is attempted even if an earlier one fails.
+        boolean allSoundsWritten =
+                writeToFile("OpenMenu.ogg", Sounds.OpenMenu())
+                        & writeToFile("Back.ogg", Sounds.Back())
+                        & writeToFile("Select.ogg", Sounds.Select())
+                        & writeToFile("SliderIncrease.ogg", Sounds.SliderIncrease())
+                        & writeToFile("SliderDecrease.ogg", Sounds.SliderDecrease())
+                        & writeToFile("On.ogg", Sounds.On())
+                        & writeToFile("Off.ogg", Sounds.Off());
+        if (!allSoundsWritten) {
+            Log.w(TAG, "One or more menu sound files could not be written; menu sounds may not play");
+        }
 
        /* AssetManager assets = context.getAssets();
         String str2 = cacheDir + "/Slider-Switch.ogg";
@@ -70,18 +82,22 @@ public class StaticActivity {
         }*/
     }
 
-    private static void writeToFile(String name, String base64) {
+    private static boolean writeToFile(String name, String base64) {
         File file = new File(cacheDir + name);
         try {
-            if (!file.exists()) {
-                file.createNewFile();
+            if (!file.exists() && !file.createNewFile()) {
+                Log.e(TAG, "Failed to create file: " + file.getAbsolutePath());
+                return false;
             }
-            FileOutputStream fos = new FileOutputStream(file);
             byte[] decode = Base64.decode(base64, 0);
-            fos.write(decode);
-            fos.close();
-        } catch (Exception e) {
-            Log.e(TAG, e.getMessage());
+            try (FileOutputStream fos = new FileOutputStream(file)) {
+                fos.write(decode);
+            }
+            return true;
+        } catch (IOException | IllegalArgumentException e) {
+            // Log the full throwable (getMessage() can be null, which previously hid the cause).
+            Log.e(TAG, "Failed to write file: " + file.getAbsolutePath(), e);
+            return false;
         }
     }
 
